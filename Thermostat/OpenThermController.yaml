@@ -66,6 +66,10 @@ opentherm:
 # Better Thermostat - Room Sensors
 ################################################################################
 
+################################################################################
+# Better Thermostat - Room Diagnostic Text Sensors
+################################################################################
+
 text_sensor: >-
   <% set sensors = [] %>
 
@@ -74,24 +78,48 @@ text_sensor: >-
     <% do sensors.append({
       "platform": "homeassistant",
       "id": room.id ~ "_hvac_mode",
+      "name": "HVAC Mode",
+      "device_id": "climate_" ~ room.id,
       "entity_id": room.entity_id,
-      "internal": true
+      "entity_category": "diagnostic",
+      "icon": "mdi:thermostat",
+      "internal": false
     }) %>
 
     <% do sensors.append({
       "platform": "homeassistant",
       "id": room.id ~ "_hvac_action",
+      "name": "HVAC Action",
+      "device_id": "climate_" ~ room.id,
       "entity_id": room.entity_id,
       "attribute": "hvac_action",
-      "internal": true
+      "entity_category": "diagnostic",
+      "icon": "mdi:radiator",
+      "internal": false
     }) %>
 
     <% do sensors.append({
       "platform": "homeassistant",
       "id": room.id ~ "_heating_blocked",
+      "name": "Heating Blocked By",
+      "device_id": "climate_" ~ room.id,
       "entity_id": room.entity_id,
       "attribute": "heating_blocked_by",
-      "internal": true
+      "entity_category": "diagnostic",
+      "icon": "mdi:block-helper",
+      "internal": false
+    }) %>
+
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_call_for_heat",
+      "name": "Call For Heat",
+      "device_id": "climate_" ~ room.id,
+      "entity_id": room.entity_id,
+      "attribute": "call_for_heat",
+      "entity_category": "diagnostic",
+      "icon": "mdi:fire",
+      "internal": false
     }) %>
 
   <% endfor %>
@@ -131,7 +159,7 @@ switch: >-
     <% do switches.append({
       "platform": "template",
       "id": "climate_" ~ room.id ~ "_heat_output_switch",
-      "name": room.name ~ " Heat Output Switch",
+      "name": "Heat Output Switch",
       "device_id": "climate_" ~ room.id,
       "icon": "mdi:radiator",
       "optimistic": false,
@@ -223,7 +251,7 @@ binary_sensor: >-
     <% do sensors.append({
       "platform": "template",
       "id": room.id ~ "_heating_demand",
-      "name": room.name ~ " Heating Demand",
+      "name": "Heating Demand",
       "device_id": "climate_" ~ room.id,
       "device_class": "heat",
 
@@ -258,52 +286,123 @@ binary_sensor: >-
 
 
 ################################################################################
-# Boiler and Device Sensors
+# Boiler, Device and Room Diagnostic Sensors
 ################################################################################
 
-sensor:
+sensor: >-
+  <% set sensors = [
+    {
+      "platform": "wifi_signal",
+      "id": "sensor_rssi",
+      "name": "RSSI",
+      "update_interval": "90s",
+      "entity_category": "diagnostic"
+    },
+    {
+      "platform": "uptime",
+      "id": "sensor_uptime",
+      "name": "Uptime",
+      "update_interval": "300s",
+      "entity_category": "diagnostic"
+    },
+    {
+      "platform": "opentherm",
 
-  # Wi-Fi signal strength
-  - platform: wifi_signal
-    id: sensor_rssi
-    name: "RSSI"
-    update_interval: 90s
-    entity_category: diagnostic
+      "t_boiler": {
+        "id": "ch_temperature",
+        "name": "Heating Temperature"
+      },
 
+      "ch_pressure": {
+        "id": "ch_pressure",
+        "name": "Water pressure in CH circuit (bar)"
+      },
 
-  # Device uptime
-  - platform: uptime
-    id: sensor_uptime
-    name: "Uptime"
-    update_interval: 300s
-    entity_category: diagnostic
+      "burner_starts": {
+        "id": "burner_starts",
+        "name": "Burner starts",
+        "entity_category": "diagnostic"
+      },
 
+      "burner_operation_hours": {
+        "id": "burner_operation_hours",
+        "name": "Hours burner CH mode",
+        "entity_category": "diagnostic"
+      },
 
-  # OpenTherm boiler measurements
-  - platform: opentherm
+      "dhw_burner_operation_hours": {
+        "id": "dhw_burner_operation_hours",
+        "name": "Hours burner is in DHW mode",
+        "entity_category": "diagnostic"
+      }
+    }
+  ] %>
 
-    t_boiler:
-      id: ch_temperature
-      name: "Heating Temperature"
+  <% for room in rooms %>
 
-    ch_pressure:
-      id: ch_pressure
-      name: "Water pressure in CH circuit (bar)"
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_current_temperature",
+      "name": "Current Temperature",
+      "device_id": "climate_" ~ room.id,
+      "entity_id": room.entity_id,
+      "attribute": "current_temperature",
+      "unit_of_measurement": "°C",
+      "device_class": "temperature",
+      "state_class": "measurement",
+      "accuracy_decimals": 1,
+      "icon": "mdi:thermometer",
+      "internal": false
+    }) %>
 
-    burner_starts:
-      id: burner_starts
-      name: "Burner starts"
-      entity_category: diagnostic
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_target_temperature",
+      "name": "Target Temperature",
+      "device_id": "climate_" ~ room.id,
+      "entity_id": room.entity_id,
+      "attribute": "temperature",
+      "unit_of_measurement": "°C",
+      "device_class": "temperature",
+      "accuracy_decimals": 1,
+      "icon": "mdi:thermostat",
+      "internal": false
+    }) %>
 
-    burner_operation_hours:
-      id: burner_operation_hours
-      name: "Hours burner CH mode"
-      entity_category: diagnostic
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_mpc_heat_request_raw",
+      "entity_id": room.entity_id,
+      "attribute": "mpc_v2_group_valve_pct",
+      "internal": true
+    }) %>
 
-    dhw_burner_operation_hours:
-      id: dhw_burner_operation_hours
-      name: "Hours burner is in DHW mode"
-      entity_category: diagnostic
+    <% do sensors.append({
+      "platform": "template",
+      "id": room.id ~ "_valve_opening",
+      "name": "MPC Heat Request",
+      "device_id": "climate_" ~ room.id,
+      "unit_of_measurement": "%",
+      "icon": "mdi:radiator",
+      "state_class": "measurement",
+      "accuracy_decimals": 0,
+      "entity_category": "diagnostic",
+      "internal": false,
+      "update_interval": opentherm_update_interval,
+
+      "lambda":
+        "if (!id(thermostat_api)->is_connected_with_state_subscription()) return NAN; "
+        ~ "const auto &blocked = id(" ~ room.id ~ "_heating_blocked).state; "
+        ~ "if (blocked == \"window\" || blocked == \"door\") return 0.0f; "
+        ~ "if (blocked != \"None\") return NAN; "
+        ~ "const float request = id(" ~ room.id ~ "_mpc_heat_request_raw).state; "
+        ~ "if (!std::isfinite(request)) return NAN; "
+        ~ "return clamp(request, 0.0f, 100.0f);"
+    }) %>
+
+  <% endfor %>
+
+  ${sensors}
 
 
 ################################################################################

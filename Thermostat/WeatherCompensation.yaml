@@ -17,32 +17,46 @@ substitutions:
 ################################################################################
 
 sensor:
+
   # Outside temperature from Home Assistant
   - platform: homeassistant
     id: outside_temperature_sensor
+    name: "Outside Temperature"
+    device_id: weather_compensation
     entity_id: ${outside_temp_sensor}
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    entity_category: diagnostic
     internal: false
 
 
-  # Smooth outside temperature fluctuations
+  # Smoothed outside temperature
   - platform: exponential_moving_average
     id: outside_temperature_smoothed
     name: "Outside Temperature Smoothed"
+    device_id: weather_compensation
     sensor: outside_temperature_sensor
     unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
     icon: mdi:coolant-temperature
+    accuracy_decimals: 2
     time_constant: 5min
     time_weighting: previous
     restore: true
 
 
-  # Calculate required supply water temperature
+  # Calculated central heating water temperature
   - platform: template
     id: target_water_temperature
     name: "Target Water Temperature"
+    device_id: weather_compensation
     unit_of_measurement: "°C"
-    accuracy_decimals: 1
+    device_class: temperature
     icon: mdi:coolant-temperature
+    accuracy_decimals: 1
     update_interval: ${opentherm_update_interval}
 
     filters:

@@ -13,6 +13,10 @@ esphome:
       name: "Climate Nick"
       area_id: kamer_nick
       relation: child
+    
+    - id: weather_compensation
+      name: Weather Compensation
+      relation: child
 
   areas:
     - id: kamer_stijn
@@ -35,10 +39,12 @@ esp32:
 
 # Enable logging
 logger:
-  level: INFO
+  level: DEBUG
   logs:
     scanner: INFO
     opentherm: WARN
+    api: DEBUG
+    homeassistant.text_sensor: DEBUG
 
 # Example configuration entry
 ota:
