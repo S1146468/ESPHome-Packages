@@ -1,0 +1,365 @@
+################################################################################
+# Configuration
+################################################################################
+
+substitutions:
+  openthermPin:
+    ot_in: 21
+    ot_out: 22
+
+  water_temp:
+    min_temp: 40.0
+    max_temp: 60.0
+
+  opentherm_update_interval: 5s
+
+  outside_temp_sensor: sensor.outside_temperature
+
+  rooms: []
+
+
+################################################################################
+# Weather Compensation Package
+################################################################################
+
+packages:
+  weather_compensation: !include
+    file: WeatherCompensation.yaml
+    vars:
+      water_temp: ${water_temp}
+      outside_temp_sensor: ${outside_temp_sensor}
+      opentherm_update_interval: ${opentherm_update_interval}
+
+
+################################################################################
+# Home Assistant Connection
+################################################################################
+
+api:
+  id: thermostat_api
+
+  on_client_disconnected:
+    - lambda: |-
+        if (client_info.find("Home Assistant") != std::string::npos) {
+          id(boiler_enable).turn_off();
+          id(t_set).set_level(0.0f);
+
+          <% for room in rooms %>
+          id(${room.id}_hvac_mode).publish_state("unavailable");
+          id(${room.id}_hvac_action).publish_state("unavailable");
+          id(${room.id}_heating_blocked).publish_state("unknown");
+          <% endfor %>
+        }
+
+
+################################################################################
+# OpenTherm Communication
+################################################################################
+
+opentherm:
+  in_pin: ${openthermPin.ot_in}
+  out_pin: ${openthermPin.ot_out}
+  sync_mode: true
+
+
+################################################################################
+# Better Thermostat - Room Sensors
+################################################################################
+
+text_sensor: >-
+  <% set sensors = [] %>
+
+  <% for room in rooms %>
+
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_hvac_mode",
+      "entity_id": room.entity_id,
+      "internal": true
+    }) %>
+
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_hvac_action",
+      "entity_id": room.entity_id,
+      "attribute": "hvac_action",
+      "internal": true
+    }) %>
+
+    <% do sensors.append({
+      "platform": "homeassistant",
+      "id": room.id ~ "_heating_blocked",
+      "entity_id": room.entity_id,
+      "attribute": "heating_blocked_by",
+      "internal": true
+    }) %>
+
+  <% endfor %>
+
+  ${sensors}
+
+
+################################################################################
+# Boiler Switches and Room Heating Feedback Switches
+################################################################################
+
+switch: >-
+  <% set switches = [
+    {
+      "platform": "opentherm",
+
+      "ch_enable": {
+        "id": "boiler_enable",
+        "name": "Heating",
+        "restore_mode": "ALWAYS_OFF",
+        "internal": true,
+        "entity_category": "config"
+      },
+
+      "dhw_enable": {
+        "id": "dhw_enable",
+        "name": "Hot Water",
+        "restore_mode": "RESTORE_DEFAULT_OFF",
+        "internal": true,
+        "entity_category": "config"
+      }
+    }
+  ] %>
+
+  <% for room in rooms %>
+
+    <% do switches.append({
+      "platform": "template",
+      "id": "climate_" ~ room.id ~ "_heat_output_switch",
+      "name": room.name ~ " Heat Output Switch",
+      "device_id": "climate_" ~ room.id,
+      "icon": "mdi:radiator",
+      "optimistic": false,
+      "restore_mode": "ALWAYS_OFF",
+
+      "turn_on_action": [
+        {"lambda": "return;"}
+      ],
+
+      "turn_off_action": [
+        {"lambda": "return;"}
+      ],
+
+      "lambda":
+        "return id(" ~ room.id ~ "_heating_demand).state"
+        ~ " && id(boiler_enable).state"
+        ~ " && id(boiler_active).state;"
+    }) %>
+
+  <% endfor %>
+
+  ${switches}
+
+
+################################################################################
+# OpenTherm Water Temperature Output
+################################################################################
+
+output:
+  - platform: opentherm
+    t_set:
+      id: t_set
+      min_value: 0.0
+      max_value: ${water_temp.max_temp}
+      zero_means_zero: true
+
+
+################################################################################
+# Boiler Status and Room Heating Demand
+################################################################################
+
+binary_sensor: >-
+  <% set sensors = [
+    {
+      "platform": "opentherm",
+
+      "ch_active": {
+        "id": "boiler_active",
+        "name": "Heating Active"
+      },
+
+      "dhw_active": {
+        "id": "dhw_active",
+        "name": "Hot Water Active"
+      },
+
+      "flame_on": {
+        "id": "flame_on",
+        "name": "Flame On"
+      },
+
+      "fault_indication": {
+        "id": "fault_indication",
+        "name": "Boiler Fault",
+        "entity_category": "diagnostic"
+      },
+
+      "diagnostic_indication": {
+        "id": "diagnostic_indication",
+        "name": "Boiler Diagnostic",
+        "entity_category": "diagnostic"
+      },
+
+      "electricity_production": {
+        "id": "electricity_production",
+        "name": "Electricity production",
+        "entity_category": "diagnostic"
+      },
+
+      "service_request": {
+        "name": "Service Required",
+        "entity_category": "diagnostic"
+      }
+    }
+  ] %>
+
+  <% for room in rooms %>
+
+    <% do sensors.append({
+      "platform": "template",
+      "id": room.id ~ "_heating_demand",
+      "name": room.name ~ " Heating Demand",
+      "device_id": "climate_" ~ room.id,
+      "device_class": "heat",
+
+      "lambda":
+        "return id(thermostat_api)->is_connected_with_state_subscription()"
+        ~ " && id(" ~ room.id ~ "_hvac_mode).state == \"heat\""
+        ~ " && id(" ~ room.id ~ "_hvac_action).state == \"heating\""
+        ~ " && id(" ~ room.id ~ "_heating_blocked).state == \"None\";"
+    }) %>
+
+  <% endfor %>
+
+  <% do sensors.append({
+    "platform": "template",
+    "id": "central_heating_demand",
+    "name": "Central Heating Demand",
+    "device_class": "heat",
+
+    "lambda":
+      "return false"
+      ~ (
+        " || id("
+        ~ (rooms | map(attribute="id") |
+          join("_heating_demand).state || id("))
+        ~ "_heating_demand).state"
+        if rooms | length > 0 else ""
+      )
+      ~ ";"
+  }) %>
+
+  ${sensors}
+
+
+################################################################################
+# Boiler and Device Sensors
+################################################################################
+
+sensor:
+
+  # Wi-Fi signal strength
+  - platform: wifi_signal
+    id: sensor_rssi
+    name: "RSSI"
+    update_interval: 90s
+    entity_category: diagnostic
+
+
+  # Device uptime
+  - platform: uptime
+    id: sensor_uptime
+    name: "Uptime"
+    update_interval: 300s
+    entity_category: diagnostic
+
+
+  # OpenTherm boiler measurements
+  - platform: opentherm
+
+    t_boiler:
+      id: ch_temperature
+      name: "Heating Temperature"
+
+    ch_pressure:
+      id: ch_pressure
+      name: "Water pressure in CH circuit (bar)"
+
+    burner_starts:
+      id: burner_starts
+      name: "Burner starts"
+      entity_category: diagnostic
+
+    burner_operation_hours:
+      id: burner_operation_hours
+      name: "Hours burner CH mode"
+      entity_category: diagnostic
+
+    dhw_burner_operation_hours:
+      id: dhw_burner_operation_hours
+      name: "Hours burner is in DHW mode"
+      entity_category: diagnostic
+
+
+################################################################################
+# Central Heating Control
+################################################################################
+
+interval:
+  - interval: ${opentherm_update_interval}
+
+    then:
+      - lambda: |-
+          // Configured water temperature limits
+          const float T_MIN = ${water_temp.min_temp};
+          const float T_MAX = ${water_temp.max_temp};
+
+          // Required supply water temperature
+          const float target =
+              id(target_water_temperature).state;
+
+          // Combined room heating demand
+          const bool demand =
+              id(central_heating_demand).state;
+
+          // Home Assistant connection status
+          const bool connected =
+              id(thermostat_api)->is_connected_with_state_subscription();
+
+          // Disable heating when there is no valid demand
+          if (!connected ||
+              !demand ||
+              !std::isfinite(target) ||
+              T_MIN <= 0.0f ||
+              T_MAX < T_MIN) {
+
+            id(boiler_enable).turn_off();
+            id(t_set).set_level(0.0f);
+            return;
+          }
+
+          // Enforce configured water temperature limits
+          const float temperature =
+              clamp(target, T_MIN, T_MAX);
+
+          // Normalize temperature for OpenTherm output
+          const float output =
+              temperature / T_MAX;
+
+          // Set water temperature and enable central heating
+          id(t_set).set_level(output);
+          id(boiler_enable).turn_on();
+
+
+################################################################################
+# Device Maintenance
+################################################################################
+
+button:
+  - platform: restart
+    name: "Restart"

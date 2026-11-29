@@ -1,0 +1,82 @@
+################################################################################
+# Configuration
+################################################################################
+
+substitutions:
+  water_temp:
+    min_temp: 40.0
+    max_temp: 60.0
+
+  outside_temp_sensor: sensor.outside_temperature
+
+  opentherm_update_interval: 5s
+
+
+################################################################################
+# Weather Compensation Sensors
+################################################################################
+
+sensor:
+  # Outside temperature from Home Assistant
+  - platform: homeassistant
+    id: outside_temperature_sensor
+    entity_id: ${outside_temp_sensor}
+    internal: false
+
+
+  # Smooth outside temperature fluctuations
+  - platform: exponential_moving_average
+    id: outside_temperature_smoothed
+    name: "Outside Temperature Smoothed"
+    sensor: outside_temperature_sensor
+    unit_of_measurement: "°C"
+    icon: mdi:coolant-temperature
+    time_constant: 5min
+    time_weighting: previous
+    restore: true
+
+
+  # Calculate required supply water temperature
+  - platform: template
+    id: target_water_temperature
+    name: "Target Water Temperature"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    icon: mdi:coolant-temperature
+    update_interval: ${opentherm_update_interval}
+
+    filters:
+      - round: 0
+
+    lambda: |-
+      // Configured water temperature limits
+      const float T_MIN = ${water_temp.min_temp};
+      const float T_MAX = ${water_temp.max_temp};
+
+      // Weather compensation curve
+      const float OUTSIDE_COLD = 0.0f;
+      const float OUTSIDE_WARM = 15.0f;
+
+      // Outside temperature
+      const float outdoor =
+          id(outside_temperature_smoothed).state;
+
+      // Fallback if the outside temperature is unavailable
+      if (!id(outside_temperature_sensor).has_state() ||
+          !std::isfinite(id(outside_temperature_sensor).state) ||
+          !id(outside_temperature_smoothed).has_state() ||
+          !std::isfinite(outdoor) ||
+          outdoor < -30.0f ||
+          outdoor > 45.0f) {
+        return T_MAX;
+      }
+
+      // Linear weather compensation
+      const float slope =
+          (T_MIN - T_MAX) /
+          (OUTSIDE_WARM - OUTSIDE_COLD);
+
+      const float target =
+          T_MAX + slope * (outdoor - OUTSIDE_COLD);
+
+      return clamp(target, T_MIN, T_MAX);

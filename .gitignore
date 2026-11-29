@@ -4,3 +4,5 @@
 /.esphome/
 /secrets.yaml
 /TestDevice.yaml
+/Thermostat.yaml
+/ESPHome-Packages.code-workspace
