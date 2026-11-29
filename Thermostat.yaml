@@ -84,6 +84,10 @@ packages:
         min_temp: 40.0
         max_temp: 60.0
 
+      heating_demand:
+        start_threshold: 5.0
+        stop_threshold: 2.0
+        
       # Controller update interval
       opentherm_update_interval: ${update_interval}
 

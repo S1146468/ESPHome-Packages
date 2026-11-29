@@ -11,6 +11,10 @@ substitutions:
     min_temp: 40.0
     max_temp: 60.0
 
+  heating_demand:
+    start_threshold: 20.0
+    stop_threshold: 10.0
+    
   opentherm_update_interval: 5s
 
   outside_temp_sensor: sensor.outside_temperature
@@ -254,12 +258,41 @@ binary_sensor: >-
       "name": "Heating Demand",
       "device_id": "climate_" ~ room.id,
       "device_class": "heat",
+      "icon": "mdi:radiator",
 
       "lambda":
-        "return id(thermostat_api)->is_connected_with_state_subscription()"
-        ~ " && id(" ~ room.id ~ "_hvac_mode).state == \"heat\""
-        ~ " && id(" ~ room.id ~ "_hvac_action).state == \"heating\""
-        ~ " && id(" ~ room.id ~ "_heating_blocked).state == \"None\";"
+        "static bool demand = false; "
+
+        ~ "const float START = " ~ heating_demand.start_threshold ~ "; "
+        ~ "const float STOP = " ~ heating_demand.stop_threshold ~ "; "
+
+        ~ "const bool connected = "
+        ~ "id(thermostat_api)->is_connected_with_state_subscription(); "
+
+        ~ "const auto &mode = id(" ~ room.id ~ "_hvac_mode).state; "
+        ~ "const auto &blocked = id(" ~ room.id ~ "_heating_blocked).state; "
+
+        ~ "const float request = "
+        ~ "id(" ~ room.id ~ "_mpc_heat_request_raw).state; "
+
+        ~ "if (!connected || "
+        ~ "mode != \"heat\" || "
+        ~ "blocked != \"None\" || "
+        ~ "!id(" ~ room.id ~ "_mpc_heat_request_raw).has_state() || "
+        ~ "!std::isfinite(request) || "
+        ~ "request < 0.0f || request > 100.0f || "
+        ~ "START <= STOP || START > 100.0f || STOP < 0.0f) { "
+        ~ "  demand = false; "
+        ~ "  return false; "
+        ~ "} "
+
+        ~ "if (request >= START) { "
+        ~ "  demand = true; "
+        ~ "} else if (request <= STOP) { "
+        ~ "  demand = false; "
+        ~ "} "
+
+        ~ "return demand;"
     }) %>
 
   <% endfor %>
