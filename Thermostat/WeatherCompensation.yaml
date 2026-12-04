@@ -43,7 +43,7 @@ sensor:
     state_class: measurement
     icon: mdi:coolant-temperature
     accuracy_decimals: 2
-    time_constant: 30min
+    time_constant: 4h
     time_weighting: previous
     restore: true
 
