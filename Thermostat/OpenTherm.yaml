@@ -108,7 +108,11 @@ sensor:
   ch_pressure: 
     id: ch_pressure
     name: "Water pressure in CH circuit (bar)"
-    
+  
+  rel_mod_level:
+      name: rel_mod_level
+      name: "Actual relative modulation"
+      
   burner_starts:  
     id: burner_starts
     name: "Burner starts"
