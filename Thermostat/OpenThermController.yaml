@@ -351,6 +351,11 @@ sensor: >-
         "name": "Water pressure in CH circuit (bar)"
       },
 
+      "rel_mod_level": {
+        "id": "rel_mod_level",
+        "name": "Actual relative modulation"
+      },
+
       "burner_starts": {
         "id": "burner_starts",
         "name": "Burner starts",
