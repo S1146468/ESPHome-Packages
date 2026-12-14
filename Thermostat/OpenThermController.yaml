@@ -346,6 +346,11 @@ sensor: >-
         "name": "Heating Temperature"
       },
 
+      "t_ret": {
+        "id": "ch_return_temperature",
+        "name": "Heating Return Temperature"
+      },
+
       "ch_pressure": {
         "id": "ch_pressure",
         "name": "Water pressure in CH circuit (bar)"
@@ -356,6 +361,40 @@ sensor: >-
         "name": "Actual relative modulation"
       },
 
+      "device_id": {
+        "id": "device_id",
+        "name": "Device ID"
+      },
+
+      "max_capacity": {
+        "id": "max_capacity",
+        "name": "Max Capacity"
+      },
+
+ 
+      "min_mod_level": {
+        "id": "min_mod_level",
+        "name": "Actual relative modulation"
+      },
+
+      "t_dhw_set_lb": {
+        "id": "t_dhw_set_lb",
+        "name": "t_dhw_set_lb"
+      },
+
+
+      "t_dhw_set_ub": {
+        "id": "t_dhw_set_ub",
+        "name": "t_dhw_set_ub"
+      },
+
+
+      "oem_fault_code": {
+        "id": "oem_fault_code",
+        "name": "OEM Fault Code",
+        "entity_category": "diagnostic"
+      },
+     
       "burner_starts": {
         "id": "burner_starts",
         "name": "Burner starts",
