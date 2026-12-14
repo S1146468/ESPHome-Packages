@@ -374,7 +374,7 @@ sensor: >-
  
       "min_mod_level": {
         "id": "min_mod_level",
-        "name": "Actual relative modulation"
+        "name": "Minimal modulation"
       },
 
       "t_dhw_set_lb": {
